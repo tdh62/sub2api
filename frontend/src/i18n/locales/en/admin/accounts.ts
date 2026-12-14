@@ -5,6 +5,17 @@ export default {
       createAccount: 'Create Account',
       refreshList: 'Refresh list',
       refreshUsage: 'Refresh usage',
+      quotaStats: {
+        title: 'OpenAI quota statistics',
+        group: 'Account group',
+        total: 'OpenAI accounts: {count}',
+        remaining: '{window} remaining',
+        equivalent: 'Full-account equivalents: {count}',
+        coverage: 'Included: {known} · Missing data: {missing}',
+        note: 'Based on the latest saved usage snapshots. Each window averages accounts equally and excludes accounts without data for that window.',
+        empty: 'No OpenAI accounts in this group',
+        failed: 'Could not load quota statistics. Refresh to retry.'
+      },
       autoRefresh: 'Auto Refresh',
       enableAutoRefresh: 'Enable auto refresh',
       refreshInterval5s: '5 seconds',

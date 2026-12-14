@@ -5,6 +5,17 @@ export default {
       createAccount: '添加账号',
       refreshList: '刷新列表',
       refreshUsage: '刷新用量',
+      quotaStats: {
+        title: 'OpenAI 额度统计',
+        group: '账号分组',
+        total: '共 {count} 个 OpenAI 账号',
+        remaining: '{window} 剩余',
+        equivalent: '折合 {count} 个满额账号',
+        coverage: '已统计 {known} 个，缺少数据 {missing} 个',
+        note: '按最近保存的用量快照等权计算。各窗口分别统计，缺少数据的账号不计入该窗口的平均值。',
+        empty: '当前分组下没有 OpenAI 账号',
+        failed: '额度统计加载失败，请刷新重试'
+      },
       autoRefresh: '自动刷新',
       enableAutoRefresh: '启用自动刷新',
       refreshInterval5s: '5 秒',
