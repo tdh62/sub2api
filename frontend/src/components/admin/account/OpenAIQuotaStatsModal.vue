@@ -33,7 +33,9 @@
             <span>{{ t('admin.accounts.quotaStats.coverage', { known: row.known, missing: total - row.known }) }}</span>
           </div>
         </section>
-        <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('admin.accounts.quotaStats.note') }}</p>
+        <p class="text-xs text-gray-500 dark:text-dark-400">
+          {{ t('admin.accounts.quotaStats.note', { ratio: FIVE_HOUR_SHARE_OF_WEEK_PERCENT }) }}
+        </p>
       </template>
     </div>
   </BaseDialog>
@@ -46,6 +48,8 @@ import { adminAPI } from '@/api/admin'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import type { AdminGroup, CodexUsageSnapshot } from '@/types'
+
+const FIVE_HOUR_SHARE_OF_WEEK_PERCENT = 16
 
 const props = defineProps<{ groups: AdminGroup[]; initialGroup: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -87,8 +91,17 @@ async function load() {
       for (const account of data.items) {
         if (account.platform !== 'openai' || seen.has(account.id)) continue
         seen.add(account.id)
+        const snapshot = account.extra ?? undefined
+        const fiveHour = remaining(snapshot, '5h', now)
+        const weekly = remaining(snapshot, '7d', now)
+        const available = {
+          '5h': fiveHour !== null && weekly !== null
+            ? Math.min(fiveHour, weekly * 100 / FIVE_HOUR_SHARE_OF_WEEK_PERCENT)
+            : fiveHour,
+          '7d': weekly
+        }
         for (const stat of stats) {
-          const value = remaining(account.extra ?? undefined, stat.window, now)
+          const value = available[stat.window]
           if (value === null) continue
           stat.known++
           stat.sum += value

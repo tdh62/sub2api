@@ -12,7 +12,7 @@ export default {
         remaining: '{window} 剩余',
         equivalent: '折合 {count} 个满额账号',
         coverage: '已统计 {known} 个，缺少数据 {missing} 个',
-        note: '按最近保存的用量快照等权计算。各窗口分别统计，缺少数据的账号不计入该窗口的平均值。',
+        note: '按最近保存的快照逐账号估算，再等权平均。满额 5h 折合 7d 总额度的 {ratio}%。7d 余额不足时，按可用量下调 5h 余额。缺少 7d 数据时沿用 5h 余额。',
         empty: '当前分组下没有 OpenAI 账号',
         failed: '额度统计加载失败，请刷新重试'
       },

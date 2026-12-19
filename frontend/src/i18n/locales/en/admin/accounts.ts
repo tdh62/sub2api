@@ -12,7 +12,7 @@ export default {
         remaining: '{window} remaining',
         equivalent: 'Full-account equivalents: {count}',
         coverage: 'Included: {known} · Missing data: {missing}',
-        note: 'Based on the latest saved usage snapshots. Each window averages accounts equally and excludes accounts without data for that window.',
+        note: 'Estimates use the latest saved snapshots and weight each account equally. A full 5h window uses {ratio}% of the weekly quota. Each account’s weekly balance caps its 5h estimate. If weekly data is missing, the saved 5h balance applies.',
         empty: 'No OpenAI accounts in this group',
         failed: 'Could not load quota statistics. Refresh to retry.'
       },
