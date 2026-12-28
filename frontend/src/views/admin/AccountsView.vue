@@ -811,7 +811,8 @@ const usageRefreshing = computed(() => todayStatsLoading.value || Object.values(
 const usageBatchRequestTokenByAccountId = ref<Record<string, number>>({})
 const usageBatchCache = new Map<number, { data: AccountUsageInfo; ts: number; refreshKey: string }>()
 const USAGE_BATCH_CACHE_TTL = 5 * 60 * 1000
-const pendingUsageBatchIds = new Map<number, boolean>()
+const pendingUsageBatchIds = new Set<number>()
+const pendingForcedUsageBatchIds = new Set<number>()
 let usageBatchFlushTimer: ReturnType<typeof setTimeout> | null = null
 let usageBatchRequestToken = 0
 
@@ -860,9 +861,11 @@ const handleAccountUsageLoaded = (accountID: number, usage: AccountUsageInfo) =>
   if (account) usageBatchCache.set(accountID, { data: usage, ts: Date.now(), refreshKey: buildAccountUsageRefreshKey(account) })
 }
 
-const fetchUsageBatch = async (accountIDs: number[], force: boolean) => {
-  const refreshKeys = new Map(accounts.value.map(account => [account.id, buildAccountUsageRefreshKey(account)]))
-
+const flushUsageBatchGroup = async (
+  accountIDs: number[],
+  force: boolean,
+  refreshKeys: Map<number, string>
+) => {
   if (accountIDs.length === 0) return
 
   const requestTokensByAccount = accountIDs.reduce<Record<string, number>>((acc, accountID) => {
@@ -916,6 +919,24 @@ const fetchUsageBatch = async (accountIDs: number[], force: boolean) => {
   }
 }
 
+const flushQueuedUsageBatch = async () => {
+  usageBatchFlushTimer = null
+  const normalIDs = Array.from(pendingUsageBatchIds)
+  const forcedIDs = Array.from(pendingForcedUsageBatchIds)
+  const refreshKeys = new Map(accounts.value.map(account => [account.id, buildAccountUsageRefreshKey(account)]))
+  pendingUsageBatchIds.clear()
+  pendingForcedUsageBatchIds.clear()
+
+  const tasks: Promise<void>[] = []
+  if (normalIDs.length > 0) {
+    tasks.push(flushUsageBatchGroup(normalIDs, false, refreshKeys))
+  }
+  if (forcedIDs.length > 0) {
+    tasks.push(flushUsageBatchGroup(forcedIDs, true, refreshKeys))
+  }
+  await Promise.all(tasks)
+}
+
 const queueBatchedUsage = (account: Account, options?: { force?: boolean }) => {
   if (!accountSupportsBatchUsage(account)) return
 
@@ -927,7 +948,7 @@ const queueBatchedUsage = (account: Account, options?: { force?: boolean }) => {
   if (!force && usageBatchLoadingByAccountId.value[key]) return
   if (force) {
     usageBatchCache.delete(cacheKey)
-  } else {
+  } else if (!pendingForcedUsageBatchIds.has(cacheKey)) {
     const cached = usageBatchCache.get(cacheKey)
     if (cached && cached.refreshKey === buildAccountUsageRefreshKey(account) && Date.now() - cached.ts < USAGE_BATCH_CACHE_TTL) {
       setUsageBatchState(cacheKey, cached.data, null)
@@ -945,20 +966,16 @@ const queueBatchedUsage = (account: Account, options?: { force?: boolean }) => {
     [key]: ++usageBatchRequestToken
   }
   setUsageBatchLoading(cacheKey, true)
-  pendingUsageBatchIds.set(cacheKey, force || pendingUsageBatchIds.get(cacheKey) === true)
+  if (force) {
+    pendingUsageBatchIds.delete(cacheKey)
+    pendingForcedUsageBatchIds.add(cacheKey)
+  } else if (!pendingForcedUsageBatchIds.has(cacheKey)) {
+    pendingUsageBatchIds.add(cacheKey)
+  }
 
   if (usageBatchFlushTimer !== null) return
   usageBatchFlushTimer = setTimeout(() => {
-    usageBatchFlushTimer = null
-    const cached: number[] = []
-    const manual: number[] = []
-    for (const [id, refresh] of pendingUsageBatchIds) {
-      if (refresh) manual.push(id)
-      else cached.push(id)
-    }
-    pendingUsageBatchIds.clear()
-    void fetchUsageBatch(cached, false)
-    void fetchUsageBatch(manual, true)
+    void flushQueuedUsageBatch()
   }, 0)
 }
 
@@ -2698,6 +2715,7 @@ onUnmounted(() => {
     usageBatchFlushTimer = null
   }
   pendingUsageBatchIds.clear()
+  pendingForcedUsageBatchIds.clear()
   window.removeEventListener('scroll', handleScroll, true)
   window.removeEventListener('resize', handleViewportResize)
   document.removeEventListener('click', handleClickOutside)
